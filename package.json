@@ -1,0 +1,34 @@
+{
+  "name": "ai-dev-team",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b && vite build --config apps/web/vite.config.ts",
+    "typecheck": "tsc -b --pretty false && tsc -p apps/web/tsconfig.client.json --pretty false",
+    "test": "vitest run && pnpm test:python",
+    "test:python": "PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/bench -p 'test_*.py'",
+    "audit:prod": "pnpm audit --prod --audit-level high",
+    "bench": "tsx apps/runner/src/bench.ts",
+    "dev:web": "tsx watch apps/web/src/server/index.ts",
+    "dev:runner": "tsx watch apps/runner/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^22.18.0",
+    "@types/pg": "^8.15.5",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.6",
+    "vitest": "^4.0.16"
+  }
+}

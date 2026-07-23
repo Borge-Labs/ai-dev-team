@@ -1,0 +1,22 @@
+{
+  "name": "@borge-labs/ai-dev-team-runner",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "ai-dev-team-bench": "dist/bench.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@borge-labs/ai-dev-team-core": "workspace:*",
+    "@borge-labs/ai-dev-team-pi-engine": "workspace:*",
+    "playwright": "1.61.1"
+  },
+  "devDependencies": {}
+}

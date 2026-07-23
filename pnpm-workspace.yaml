@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  # Only esbuild needs its version-checking/native-binary install step. The other
+  # two lifecycle scripts are no-op/compatibility notices and stay disabled.
+  '@google/genai': false
+  esbuild: true
+  protobufjs: false
+
+overrides:
+  "brace-expansion@>=3.0.0 <5.0.7": ">=5.0.7"
+  esbuild: 0.28.1
+  protobufjs: 7.6.5

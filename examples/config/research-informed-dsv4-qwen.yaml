@@ -1,0 +1,126 @@
+# Research-informed posture derived from the published benchmark findings. The exact
+# single DSv4-build + Qwen-review pairing was not measured: the measured Qwen arm also
+# included a MiMo portfolio candidate. This is not the onboarding default; validate it
+# for your workload and check model availability, pricing, and credentials before use.
+# Loop Engineering, MCP, hooks, and repository-specific settings remain off.
+workspaceRoot:
+  label: Local workspaces
+  path: /workspaces
+
+workspaces:
+  - id: sample
+    label: Sample repository
+    path: /workspaces/sample
+
+workspaceIsolation:
+  mode: worktree
+  root: /tmp/ai-dev-team-worktrees
+  cleanup: on_success
+  subagents: worktree
+
+pipeline: [planner-deepseek, orchestrator-deepseek, review-qwen]
+
+workflow:
+  chat: chat-deepseek
+  planner: planner-deepseek
+  orchestrator: orchestrator-deepseek
+  reviewer: review-qwen
+  maxReviewIterations: 2
+  finalSmokeTest: false
+  planning:
+    enabled: true
+    primary: planner-deepseek
+    maxIterations: 1
+  build:
+    mode: "off"
+  review: {}
+  # Keep captures outside disposable worktrees and on the web/runner shared mount.
+  visualVerification:
+    enabled: false
+    mode: advisory
+    artifactsRoot: /workspaces/.ai-dev-team/visual
+
+workflowProfiles:
+  # Keep the explicit single Planner stage authoritative. This configuration has
+  # no tandem planner; enable profile classification only after adding variants.
+  enabled: false
+  defaultProfile: research-informed
+  profiles:
+    research-informed:
+      description: Derived DSv4 planner/orchestrator plus Qwen review; exact pairing unmeasured.
+      priority: 0
+      match: {}
+      tandemPlanning: false
+      tandemReview: false
+      tandemBuild: off
+      frontierGate: off
+      humanApprovalRequired: false
+      maxReviewIterations: 2
+      hardCapUsd: 3.00
+      finalSmokeTest: false
+      riskLabels: []
+
+budget:
+  jobSoftCapUsd: 1.00
+  jobHardCapUsd: 3.00
+
+toolPolicy: warn
+
+externalActions:
+  # Actions in neither list are denied. requireApproval wins on overlap.
+  allowAutonomous: [push_branch, open_pull_request]
+  requireApproval: [merge_pull_request, deploy, paid_action, public_exposure]
+
+memory:
+  enabled: true
+  instructionFiles: [AGENTS.md, AI_DEV_TEAM.md, .ai-dev-team/instructions.md]
+  maxBytes: 65536
+  failurePatterns:
+    - Prefer runner-observed validation over model-reported claims.
+
+loopEngineering:
+  enabled: false
+
+github:
+  enabled: false
+  webhookSecretEnv: GITHUB_WEBHOOK_SECRET
+  appIdEnv: GITHUB_APP_ID
+  privateKeyEnv: GITHUB_PRIVATE_KEY
+  privateKeyFileEnv: GITHUB_PRIVATE_KEY_FILE
+  requireApprovalForWebhooks: true
+
+roles:
+  chat-deepseek:
+    kind: orchestrator
+    description: Read-only conversational front door for this research-informed posture.
+    provider: deepseek
+    model: deepseek-v4-flash
+    apiKeyEnv: DEEPSEEK_API_KEY
+    tools: [read, grep, find, ls]
+    thinkingLevel: low
+    systemPromptPath: config/prompts/chat.md
+  planner-deepseek:
+    kind: planner
+    provider: deepseek
+    model: deepseek-v4-pro
+    apiKeyEnv: DEEPSEEK_API_KEY
+    tools: [read, grep, find, ls]
+    thinkingLevel: max
+    systemPromptPath: config/prompts/planner.md
+  orchestrator-deepseek:
+    kind: orchestrator
+    provider: deepseek
+    model: deepseek-v4-pro
+    apiKeyEnv: DEEPSEEK_API_KEY
+    tools: [read, bash, edit, write, grep, find, ls]
+    thinkingLevel: max
+    systemPromptPath: config/prompts/orchestrator.md
+  review-qwen:
+    kind: reviewer
+    provider: openrouter
+    model: qwen/qwen3.7-plus
+    baseUrl: https://openrouter.ai/api/v1
+    apiKeyEnv: OPENROUTER_API_KEY
+    tools: [read, grep, find, ls]
+    thinkingLevel: high
+    systemPromptPath: config/prompts/reviewer.md

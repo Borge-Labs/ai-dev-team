@@ -1,0 +1,138 @@
+FROM node:24.17.0-alpine@sha256:156b55f92e98ccd5ef49578a8cea0df4679826564bad1c9d4ef04462b9f0ded6 AS alpine-toolchain
+WORKDIR /app
+ENV COREPACK_HOME=/opt/corepack
+RUN npm install --global --no-audit --no-fund npm@12.0.1 \
+  && npm cache clean --force \
+  && rm -rf /root/.npm \
+  && test "$(npm --version)" = "12.0.1" \
+  && test "$(corepack --version)" = "0.35.0" \
+  && mkdir -p "$COREPACK_HOME" \
+  && corepack enable \
+  && corepack prepare pnpm@11.11.0 --activate \
+  && test "$(pnpm --version)" = "11.11.0"
+
+FROM alpine-toolchain AS deps
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json tsconfig.base.json vitest.config.ts ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/runner/package.json apps/runner/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/pi-engine/package.json packages/pi-engine/package.json
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --frozen-lockfile
+
+FROM deps AS build
+COPY . .
+RUN pnpm build
+
+# Optional qualification target: exercise the complete repository test suite on
+# the same musl toolchain used by the default runtime.
+FROM build AS test
+RUN apk add --no-cache bash git openssl python3 \
+  && chown node:node /app
+USER node
+RUN pnpm test
+
+# The default runner uses musl and installs its production dependency tree in
+# this Alpine stage. Native optional dependencies therefore cannot leak in from
+# the glibc compatibility image below.
+FROM alpine-toolchain AS runtime
+WORKDIR /app
+LABEL org.opencontainers.image.source="https://github.com/Borge-Labs/ai-dev-team" \
+      org.opencontainers.image.description="Alpine runner for the AI Dev Team research runtime" \
+      org.opencontainers.image.licenses="MIT"
+ENV NODE_ENV=production
+RUN apk add --no-cache \
+    bash \
+    build-base \
+    ca-certificates \
+    git \
+    libpq-dev \
+    py3-pip \
+    python3
+# A venv on PATH gives jobs explicit, current Python packaging/test tools while
+# keeping the distribution Python installation externally managed.
+RUN python3 -m venv /opt/venv \
+  && /opt/venv/bin/pip install --no-cache-dir \
+    pip==26.1.2 setuptools==83.0.0 pytest==9.1.1 \
+  && /opt/venv/bin/pip check
+ENV PATH="/opt/venv/bin:${PATH}"
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/runner/package.json apps/runner/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/pi-engine/package.json packages/pi-engine/package.json
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --prod --frozen-lockfile \
+  && pnpm store prune
+COPY --from=build /app/apps/runner/dist apps/runner/dist
+COPY --from=build /app/packages/core/dist packages/core/dist
+COPY --from=build /app/packages/pi-engine/dist packages/pi-engine/dist
+COPY ai-dev-team.example.yaml ./ai-dev-team.yaml
+COPY config ./config
+COPY LICENSE /usr/share/licenses/ai-dev-team/LICENSE
+RUN mkdir -p /workspaces /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github /home/node/.cache \
+  && chown -R node:node /workspaces /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github /home/node /opt/venv /opt/corepack \
+  && chmod -R g=u /workspaces /opt/venv /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github
+USER node
+CMD ["node", "apps/runner/dist/index.js"]
+
+# The opt-in compatibility target keeps glibc for trusted repositories whose
+# build or test toolchain does not support musl. It installs its own production
+# dependencies rather than reusing Alpine's node_modules.
+FROM node:24.17.0-trixie-slim@sha256:9022946fb57e6fb6a2503931470deba4b49db02bfc8f587f93007fd33ef54415 AS compat-toolchain
+WORKDIR /app
+ENV COREPACK_HOME=/opt/corepack
+RUN npm install --global --no-audit --no-fund npm@12.0.1 \
+  && npm cache clean --force \
+  && rm -rf /root/.npm \
+  && test "$(npm --version)" = "12.0.1" \
+  && test "$(corepack --version)" = "0.35.0" \
+  && mkdir -p "$COREPACK_HOME" \
+  && corepack enable \
+  && corepack prepare pnpm@11.11.0 --activate \
+  && test "$(pnpm --version)" = "11.11.0"
+
+FROM compat-toolchain AS compat
+WORKDIR /app
+LABEL org.opencontainers.image.source="https://github.com/Borge-Labs/ai-dev-team" \
+      org.opencontainers.image.description="glibc compatibility runner for the AI Dev Team research runtime" \
+      org.opencontainers.image.licenses="MIT"
+ENV NODE_ENV=production
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates python3 python3-venv build-essential libpq-dev \
+  && rm -rf /var/lib/apt/lists/*
+RUN python3 -m venv /opt/venv \
+  && /opt/venv/bin/pip install --no-cache-dir \
+    pip==26.1.2 setuptools==83.0.0 pytest==9.1.1 \
+  && /opt/venv/bin/pip check
+ENV PATH="/opt/venv/bin:${PATH}"
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/runner/package.json apps/runner/package.json
+COPY packages/core/package.json packages/core/package.json
+COPY packages/pi-engine/package.json packages/pi-engine/package.json
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --prod --frozen-lockfile \
+  && pnpm store prune
+COPY --from=build /app/apps/runner/dist apps/runner/dist
+COPY --from=build /app/packages/core/dist packages/core/dist
+COPY --from=build /app/packages/pi-engine/dist packages/pi-engine/dist
+COPY ai-dev-team.example.yaml ./ai-dev-team.yaml
+COPY config ./config
+COPY LICENSE /usr/share/licenses/ai-dev-team/LICENSE
+RUN mkdir -p /workspaces /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github /home/node/.cache \
+  && chown -R node:node /workspaces /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github /home/node /opt/venv /opt/corepack \
+  && chmod -R g=u /workspaces /opt/venv /tmp/ai-dev-team-worktrees /tmp/ai-dev-team-github
+USER node
+CMD ["node", "apps/runner/dist/index.js"]
+
+# Browser automation requires glibc plus a large set of browser libraries, so it
+# is an explicit extension of the compatibility target and is not published as
+# the default runner image.
+FROM compat AS browser
+USER root
+ENV AI_DEV_TEAM_PLAYWRIGHT_PREINSTALLED=1
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN pnpm --filter @borge-labs/ai-dev-team-runner exec playwright install-deps chromium \
+  && pnpm --filter @borge-labs/ai-dev-team-runner exec playwright install chromium \
+  && rm -rf /var/lib/apt/lists/* \
+  && chown -R node:node /ms-playwright
+USER node
+
+# Keep an unqualified `docker build` on the Alpine, browser-free runtime.
+FROM runtime AS default

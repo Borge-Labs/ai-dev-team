@@ -1,0 +1,144 @@
+# Safe, mock-first starter configuration. The mock engine uses these roles without
+# contacting OpenAI. Set AI_DEV_TEAM_ENGINE=pi and OPENAI_API_KEY to use the live
+# single-provider pipeline.
+workspaceRoot:
+  label: Local workspaces
+  path: /workspaces
+
+workspaces:
+  - id: sample
+    label: Sample repository
+    path: /workspaces/sample
+
+# Worktrees isolate concurrent Git changes; they are not a security sandbox.
+workspaceIsolation:
+  mode: worktree
+  root: /tmp/ai-dev-team-worktrees
+  cleanup: on_success
+  subagents: worktree
+
+pipeline: [planner, orchestrator, reviewer]
+
+workflow:
+  chat: chat
+  planner: planner
+  orchestrator: orchestrator
+  reviewer: reviewer
+  maxReviewIterations: 2
+  finalSmokeTest: false
+  planning:
+    enabled: true
+    primary: planner
+    maxIterations: 1
+  build:
+    mode: "off"
+  review: {}
+  # Keep captures outside disposable worktrees and on the web/runner shared mount.
+  # Enabling this also requires AI_DEV_TEAM_RUNNER_TARGET=browser at image build.
+  visualVerification:
+    enabled: false
+    mode: advisory
+    artifactsRoot: /workspaces/.ai-dev-team/visual
+
+workflowProfiles:
+  # The classifier is off so the explicit single Planner stage above remains
+  # authoritative. Enable profiles only when you intentionally configure variants.
+  enabled: false
+  defaultProfile: default
+  profiles:
+    default:
+      description: Linear single-provider starter with planning and runner-observed verification.
+      priority: 0
+      match: {}
+      tandemPlanning: false
+      tandemReview: false
+      tandemBuild: off
+      frontierGate: off
+      humanApprovalRequired: false
+      maxReviewIterations: 2
+      hardCapUsd: 5.00
+      finalSmokeTest: false
+      riskLabels: []
+
+budget:
+  jobSoftCapUsd: 2.00
+  jobHardCapUsd: 5.00
+
+# Warn on ordinary dependency-changing commands, but retain hard blocks for
+# secret access, destructive operations, and release/deploy operations.
+toolPolicy: warn
+
+externalActions:
+  # Actions in neither list are denied. requireApproval wins on overlap.
+  allowAutonomous: [push_branch, open_pull_request]
+  requireApproval: [merge_pull_request, deploy, paid_action, public_exposure]
+
+memory:
+  enabled: true
+  instructionFiles: [AGENTS.md, AI_DEV_TEAM.md, .ai-dev-team/instructions.md]
+  maxBytes: 65536
+  failurePatterns:
+    - Prefer runner-observed validation over model-reported claims.
+
+slashCommands:
+  - name: fix-ci
+    description: Investigate and fix the current CI failure.
+    prompt: |
+      Investigate the CI failure and make the smallest safe fix.
+
+      Context:
+      {{args}}
+
+# Experimental product surfaces are intentionally disabled in the starter.
+loopEngineering:
+  enabled: false
+
+github:
+  enabled: false
+  webhookSecretEnv: GITHUB_WEBHOOK_SECRET
+  appIdEnv: GITHUB_APP_ID
+  privateKeyEnv: GITHUB_PRIVATE_KEY
+  privateKeyFileEnv: GITHUB_PRIVATE_KEY_FILE
+  commandPrefix: /ai-dev-team
+  cloneRoot: /tmp/ai-dev-team-github
+  publishPullRequests: true
+  requireApprovalForWebhooks: true
+  branchPrefix: ai-dev-team
+
+roles:
+  chat:
+    kind: orchestrator
+    description: Read-only conversational front door.
+    provider: openai
+    model: gpt-5.4-mini
+    apiKeyEnv: OPENAI_API_KEY
+    tools: [read, grep, find, ls]
+    thinkingLevel: high
+    systemPromptPath: config/prompts/chat.md
+  planner:
+    kind: planner
+    description: Read-only implementation planner.
+    provider: openai
+    model: gpt-5.4-mini
+    apiKeyEnv: OPENAI_API_KEY
+    tools: [read, grep, find, ls]
+    thinkingLevel: high
+    systemPromptPath: config/prompts/planner.md
+  orchestrator:
+    kind: orchestrator
+    description: Implementation owner for the selected workspace.
+    provider: openai
+    model: gpt-5.4-mini
+    apiKeyEnv: OPENAI_API_KEY
+    tools: [read, bash, edit, write, grep, find, ls]
+    thinkingLevel: high
+    systemPromptPath: config/prompts/orchestrator.md
+  reviewer:
+    kind: reviewer
+    description: Independent review and repair gate.
+    provider: openai
+    model: gpt-5.4-mini
+    apiKeyEnv: OPENAI_API_KEY
+    tools: [read, bash, edit, write, grep, find, ls]
+    thinkingLevel: high
+    systemPromptPath: config/prompts/reviewer.md

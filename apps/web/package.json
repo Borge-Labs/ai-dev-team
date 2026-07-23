@@ -1,0 +1,17 @@
+{
+  "name": "@borge-labs/ai-dev-team-web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/server/index.js",
+  "types": "dist/server/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@borge-labs/ai-dev-team-core": "workspace:*",
+    "express": "^5.2.1"
+  }
+}

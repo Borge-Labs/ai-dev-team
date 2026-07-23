@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+.vitest/
+__pycache__/
+*.py[cod]
+*.log
+*.tsbuildinfo
+ai-dev-team.yaml
+postgres-data/
+workspaces/
+
+# Benchmark and evaluation outputs
+/.ai-dev-team/
+/logs/
+/ai-dev-team-*.json

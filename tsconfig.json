@@ -1,0 +1,10 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/pi-engine" },
+    { "path": "apps/runner" },
+    { "path": "apps/web" }
+  ]
+}
+

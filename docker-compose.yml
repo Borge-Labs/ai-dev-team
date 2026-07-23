@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ai_dev_team
+      POSTGRES_USER: ai_dev_team
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./scripts/init-local-env.sh first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai_dev_team -d ai_dev_team"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      target: runtime
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    user: "${AI_DEV_TEAM_UID:?Run ./scripts/init-local-env.sh first}:${AI_DEV_TEAM_GID:?Run ./scripts/init-local-env.sh first}"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run ./scripts/init-local-env.sh first}
+      SESSION_SECRET: ${SESSION_SECRET:?Run ./scripts/init-local-env.sh first}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      DATABASE_URL: postgres://ai_dev_team:${POSTGRES_PASSWORD}@postgres:5432/ai_dev_team
+      AI_DEV_TEAM_CONFIG: /app/ai-dev-team.yaml
+      AI_DEV_TEAM_INTERNAL_TOKEN: ${AI_DEV_TEAM_INTERNAL_TOKEN:-}
+      AI_DEV_TEAM_SECRET_KEY: ${AI_DEV_TEAM_SECRET_KEY:-}
+      AI_DEV_TEAM_SECRET_PROVIDER: ${AI_DEV_TEAM_SECRET_PROVIDER:-local}
+      AI_DEV_TEAM_SECRET_ENCRYPT_COMMAND: ${AI_DEV_TEAM_SECRET_ENCRYPT_COMMAND:-}
+      AI_DEV_TEAM_SECRET_DECRYPT_COMMAND: ${AI_DEV_TEAM_SECRET_DECRYPT_COMMAND:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+      GITHUB_PRIVATE_KEY_FILE: ${GITHUB_PRIVATE_KEY_FILE:-}
+      HOST: 0.0.0.0
+      HOME: /tmp
+      PORT: 3000
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ${AI_DEV_TEAM_CONFIG_FILE:-./ai-dev-team.example.yaml}:/app/ai-dev-team.yaml:ro
+      - ./config:/app/config:ro
+      - ${AI_DEV_TEAM_WORKSPACES_DIR:-./workspaces}:/workspaces:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.runner
+      target: ${AI_DEV_TEAM_RUNNER_TARGET:-runtime}
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    user: "${AI_DEV_TEAM_UID:?Run ./scripts/init-local-env.sh first}:${AI_DEV_TEAM_GID:?Run ./scripts/init-local-env.sh first}"
+    environment:
+      DATABASE_URL: postgres://ai_dev_team:${POSTGRES_PASSWORD}@postgres:5432/ai_dev_team
+      AI_DEV_TEAM_CONFIG: /app/ai-dev-team.yaml
+      AI_DEV_TEAM_ENGINE: ${AI_DEV_TEAM_ENGINE:-mock}
+      RUNNER_POLL_INTERVAL_MS: ${RUNNER_POLL_INTERVAL_MS:-2000}
+      AI_DEV_TEAM_SECRET_KEY: ${AI_DEV_TEAM_SECRET_KEY:-}
+      AI_DEV_TEAM_SECRET_PROVIDER: ${AI_DEV_TEAM_SECRET_PROVIDER:-local}
+      AI_DEV_TEAM_SECRET_ENCRYPT_COMMAND: ${AI_DEV_TEAM_SECRET_ENCRYPT_COMMAND:-}
+      AI_DEV_TEAM_SECRET_DECRYPT_COMMAND: ${AI_DEV_TEAM_SECRET_DECRYPT_COMMAND:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_PRIVATE_KEY: ${GITHUB_PRIVATE_KEY:-}
+      GITHUB_PRIVATE_KEY_FILE: ${GITHUB_PRIVATE_KEY_FILE:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      XIAOMI_API_KEY: ${XIAOMI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      HOME: /tmp
+    volumes:
+      - ${AI_DEV_TEAM_CONFIG_FILE:-./ai-dev-team.example.yaml}:/app/ai-dev-team.yaml:ro
+      - ./config:/app/config:ro
+      - ${AI_DEV_TEAM_WORKSPACES_DIR:-./workspaces}:/workspaces
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

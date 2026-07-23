@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">AI Dev Team architecture</title>
+  <desc id="desc">Browser and optional integrations send work to the web control plane. Web and runner coordinate through Postgres. The runner executes planning, implementation, verification, and review in Git worktrees while calling configured model providers.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#356f65"/>
+    </marker>
+    <style>
+      .bg { fill: #f2f6f4; }
+      .box { fill: #fcfdfc; stroke: #88a9a1; stroke-width: 2; rx: 10; }
+      .control { fill: #e1f0eb; stroke: #39796c; }
+      .data { fill: #e8eff8; stroke: #47749b; }
+      .work { fill: #fff4dc; stroke: #a77728; }
+      .optional { fill: #f7f7f6; stroke: #9a9a93; stroke-dasharray: 7 5; }
+      .title { font: 700 22px system-ui, sans-serif; fill: #19352f; }
+      .label { font: 650 17px system-ui, sans-serif; fill: #213a35; }
+      .small { font: 14px system-ui, sans-serif; fill: #49625d; }
+      .arrow { fill: none; stroke: #356f65; stroke-width: 2.5; marker-end: url(#arrow); }
+      .both { fill: none; stroke: #356f65; stroke-width: 2.5; marker-start: url(#arrow); marker-end: url(#arrow); }
+      .boundary { fill: none; stroke: #b78635; stroke-width: 2; stroke-dasharray: 9 7; rx: 14; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1200" height="700"/>
+  <text class="title" x="50" y="52">AI Dev Team - control plane, evidence loop, and trust boundary</text>
+
+  <rect class="box" x="55" y="105" width="190" height="90"/>
+  <text class="label" x="150" y="140" text-anchor="middle">Browser</text>
+  <text class="small" x="150" y="166" text-anchor="middle">UI · auth · steering</text>
+
+  <rect class="box optional" x="55" y="245" width="190" height="115"/>
+  <text class="label" x="150" y="278" text-anchor="middle">Optional inputs</text>
+  <text class="small" x="150" y="304" text-anchor="middle">signed GitHub webhook</text>
+  <text class="small" x="150" y="328" text-anchor="middle">authenticated AI Team bridge</text>
+
+  <rect class="box control" x="330" y="115" width="235" height="180"/>
+  <text class="label" x="447" y="151" text-anchor="middle">Web control plane</text>
+  <text class="small" x="447" y="181" text-anchor="middle">job and approval APIs</text>
+  <text class="small" x="447" y="205" text-anchor="middle">session events and artifacts</text>
+  <text class="small" x="447" y="229" text-anchor="middle">webhook HMAC verification</text>
+  <text class="small" x="447" y="253" text-anchor="middle">single-admin browser auth</text>
+
+  <rect class="box data" x="380" y="380" width="270" height="145"/>
+  <text class="label" x="515" y="418" text-anchor="middle">Postgres</text>
+  <text class="small" x="515" y="448" text-anchor="middle">jobs · steps · events · approvals</text>
+  <text class="small" x="515" y="472" text-anchor="middle">messages · usage · repo memory</text>
+  <text class="small" x="515" y="496" text-anchor="middle">authoritative product state</text>
+
+  <rect class="box control" x="700" y="115" width="235" height="180"/>
+  <text class="label" x="817" y="151" text-anchor="middle">Non-root runner</text>
+  <text class="small" x="817" y="181" text-anchor="middle">claims queued jobs</text>
+  <text class="small" x="817" y="205" text-anchor="middle">enforces budgets and policy</text>
+  <text class="small" x="817" y="229" text-anchor="middle">records evidence and usage</text>
+  <text class="small" x="817" y="253" text-anchor="middle">optionally publishes a PR</text>
+
+  <rect class="boundary" x="680" y="350" width="470" height="285"/>
+  <text class="small" x="700" y="377">trusted repository execution zone - worktrees are not a sandbox</text>
+
+  <rect class="box work" x="710" y="400" width="180" height="84"/>
+  <text class="label" x="800" y="431" text-anchor="middle">Plan / build</text>
+  <text class="small" x="800" y="457" text-anchor="middle">configured model roles</text>
+
+  <rect class="box work" x="950" y="400" width="170" height="84"/>
+  <text class="label" x="1035" y="431" text-anchor="middle">Verification</text>
+  <text class="small" x="1035" y="457" text-anchor="middle">runner-observed commands</text>
+
+  <rect class="box work" x="710" y="525" width="180" height="84"/>
+  <text class="label" x="800" y="556" text-anchor="middle">Review / repair</text>
+  <text class="small" x="800" y="582" text-anchor="middle">diff + test evidence</text>
+
+  <rect class="box optional" x="950" y="525" width="170" height="84"/>
+  <text class="label" x="1035" y="556" text-anchor="middle">Git worktrees</text>
+  <text class="small" x="1035" y="582" text-anchor="middle">change isolation only</text>
+
+  <rect class="box optional" x="970" y="115" width="180" height="180"/>
+  <text class="label" x="1060" y="151" text-anchor="middle">External services</text>
+  <text class="small" x="1060" y="181" text-anchor="middle">model providers</text>
+  <text class="small" x="1060" y="205" text-anchor="middle">selected Git hosts</text>
+  <text class="small" x="1060" y="229" text-anchor="middle">opt-in MCP / hooks</text>
+  <text class="small" x="1060" y="253" text-anchor="middle">operator-controlled trust</text>
+
+  <path class="arrow" d="M245 150 H330"/>
+  <path class="arrow" d="M245 300 C285 300 285 240 330 240"/>
+  <path class="both" d="M455 295 V380"/>
+  <path class="both" d="M650 450 C690 450 650 255 700 255"/>
+  <path class="arrow" d="M817 295 V400"/>
+  <path class="both" d="M935 205 H970"/>
+  <path class="arrow" d="M890 442 H950"/>
+  <path class="arrow" d="M1035 484 C1035 510 920 510 890 555"/>
+  <path class="arrow" d="M800 484 V525"/>
+  <path class="arrow" d="M890 568 H950"/>
+
+  <text class="small" x="50" y="674">Dashed boxes are optional integrations or boundaries. Approval and tool policy are application guardrails, not containment.</text>
+</svg>
